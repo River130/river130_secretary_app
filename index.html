@@ -382,8 +382,25 @@
         </p>
         <div>
           <label class="block text-xs font-bold text-slate-600 mb-1">GAS ウェブアプリURL</label>
+          <input type="url" id="setting-gas-url" placeholder="https://script.google.com/macros/s/..." onchange="saveSettings()"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono">
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="copyGasCode()" class="tap-btn flex-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs py-2.5 px-3 rounded-xl">
+            📋 秘書ログ用GASコードをコピー
+          </button>
+          <button onclick="switchTab('tasks')" class="tap-btn bg-indigo-600 text-white font-bold text-xs py-2.5 px-4 rounded-xl">
+            ← ホームへ戻る
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
   <!-- Bottom Navigation Bar (Mobile Thumb-Friendly 5 Tabs) -->
-  <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 pb-[env(safe-area-inset-bottom)]">
+  <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(15,23,42,0.06)]">
     <div class="max-w-2xl mx-auto grid grid-cols-5 h-16">
       <button onclick="switchTab('tasks')" id="nav-tasks" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-indigo-600 font-black">
         <span class="text-xl leading-none">🎯</span>
