@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>River130 専属秘書コックピット</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+    .tap-btn {
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    .tap-btn:active {
+      transform: scale(0.97);
+    }
+    .card-shadow {
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+    /* Custom scrollbar hide */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-5 py-3 rounded-full text-sm font-bold shadow-xl opacity-0 pointer-events-none transition-all duration-200 flex items-center gap-2 whitespace-nowrap">
+    <span id="toast-icon">✅</span>
+    <span id="toast-msg">完了しました</span>
+  </div>
+
+  <!-- Header & Briefing Banner -->
+  <header class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white pt-5 pb-6 px-4 rounded-b-3xl shadow-lg">
+    <div class="max-w-2xl mx-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-bold px-2.5 py-0.5 rounded-full">
+            River130 経営本部 v1.1
+          </span>
+          <span id="live-clock" class="text-xs text-slate-300 font-mono">00:00</span>
+        </div>
+        <button onclick="switchTab('settings')" class="tap-btn bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1">
+          <span>⚙️</span> 秘書設定
+        </button>
+      </div>
+
+      <!-- Secretary Greeting -->
+      <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-4">
+        <div class="flex items-start gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-500 flex items-center justify-center text-2xl shrink-0 shadow-inner">
+            🤵
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <p id="greeting-title" class="text-sm font-bold text-indigo-200">おはようございます、代表。</p>
+              <span id="today-date-badge" class="text-[11px] bg-black/30 px-2 py-0.5 rounded text-slate-300 font-medium"></span>
+            </div>
+            <p id="secretary-advice" class="text-sm text-white/95 leading-relaxed mt-1 font-medium">
+              本日の最優先タスクを確認し、「頑張りすぎない運営」で着実に前進しましょう。
+            </p>
+          </div>
+        </div>
+
+        <!-- Quick KPI Bar (4 Metrics with Schedule) -->
+        <div class="grid grid-cols-4 gap-1.5 mt-3.5 pt-3 border-t border-white/10 text-center">
+          <div onclick="switchTab('schedule')" class="cursor-pointer hover:bg-white/5 rounded-lg py-1">
+            <div class="text-[10px] text-slate-300">本日予定</div>
+            <div id="kpi-schedule" class="text-base font-black text-cyan-300">0件</div>
+          </div>
+          <div onclick="switchTab('tasks')" class="cursor-pointer hover:bg-white/5 rounded-lg py-1 border-l border-white/10">
+            <div class="text-[10px] text-slate-300">残タスク</div>
+            <div id="kpi-tasks" class="text-base font-black text-amber-300">0件</div>
+          </div>
+          <div onclick="switchTab('routine')" class="cursor-pointer hover:bg-white/5 rounded-lg py-1 border-x border-white/10">
+            <div class="text-[10px] text-slate-300">ルーティン</div>
+            <div id="kpi-routine" class="text-base font-black text-emerald-300">0%</div>
+          </div>
+          <div onclick="switchTab('inbox')" class="cursor-pointer hover:bg-white/5 rounded-lg py-1">
+            <div class="text-[10px] text-slate-300">未整理メモ</div>
+            <div id="kpi-inbox" class="text-base font-black text-sky-300">0件</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- ==================== TAB 0: スケジュール管理 (NEW) ==================== -->
+    <section id="tab-schedule" class="tab-panel hidden space-y-4 animate-fade">
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-black text-slate-800">🗓️ スケジュール・予定登録</h2>
+          <button onclick="setScheduleToday()" class="text-xs text-indigo-600 font-bold hover:underline">📅 今日の日付をセット</button>
+        </div>
+
+        <div class="space-y-2.5">
+          <input type="text" id="sched-title" placeholder="例：運輸支局 電話確認 / YouTube動画公開 / KYT実施"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-base font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500">
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-3 sm:col-span-1">
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">日付</label>
+              <input type="date" id="sched-date" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">開始時間</label>
+              <input type="time" id="sched-start" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">終了時間（任意）</label>
+              <input type="time" id="sched-end" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800">
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="sched-category" class="bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700">
+              <option value="🚚 現場・運行">🚚 現場・運行</option>
+              <option value="🎬 発信・制作">🎬 発信・制作</option>
+              <option value="⚖️ 法務・届出">⚖️ 法務・届出</option>
+              <option value="🏠 家庭・私用">🏠 家庭・私用</option>
+            </select>
+
+            <input type="text" id="sched-memo" placeholder="場所・ZoomURL・メモ（任意）"
+              class="flex-1 min-w-[140px] bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium">
+
+            <button onclick="addSchedule()" class="tap-btn ml-auto bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-sm px-5 py-2 rounded-xl shadow-sm">
+              ＋ 予定登録
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Schedule Presets -->
+        <div class="mt-3 pt-2.5 border-t border-slate-100">
+          <div class="text-[11px] font-bold text-slate-400 mb-1.5">ワンタップ重要スケジュール追加：</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="quickAddSchedule('月1回 KYT（危険予知トレーニング）実施', '🚚 現場・運行', getTodayStr(), '18:00', '18:15', 'KYTアプリで実施・A4記録保存')" class="tap-btn text-xs bg-slate-100 hover:bg-cyan-50 text-slate-700 font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
+              ＋ 月1回 KYT実施
+            </button>
+            <button onclick="quickAddSchedule('安全管理者 選任届出の提出（法人化準備）', '⚖️ 法務・届出', '2027-01-15', '10:00', '11:00', '管轄運輸支局へ提出')" class="tap-btn text-xs bg-slate-100 hover:bg-cyan-50 text-slate-700 font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
+              ＋ 2027/01/15 安全管理者届出
+            </button>
+            <button onclick="quickAddSchedule('YouTube長尺＆ショート動画 公開日', '🎬 発信・制作', getTodayStr(), '19:00', '19:30', '関連動画・固定コメント設定')" class="tap-btn text-xs bg-slate-100 hover:bg-cyan-50 text-slate-700 font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
+              ＋ YouTube公開枠
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Schedule List Container -->
+      <div id="schedule-list-container" class="space-y-3">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 1: 今日のブリーフィング & タスク ==================== -->
+    <section id="tab-tasks" class="tab-panel space-y-4 animate-fade">
+      
+      <!-- 1-Tap Quick App Launch Strip -->
+      <div class="bg-white rounded-2xl p-3.5 card-shadow border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-extrabold text-slate-500 flex items-center gap-1">
+            <span>🚀</span> クイックアプリ起動（よく使う現場・制作ツール）
+          </span>
+          <button onclick="switchTab('settings')" class="text-[11px] text-indigo-600 font-bold hover:underline">URL編集</button>
+        </div>
+        <div id="quick-apps-bar" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Add Task Card -->
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80">
+        <h2 class="text-sm font-black text-slate-800 mb-3 flex items-center justify-between">
+          <span>🎯 本日のタスク・やるべきこと</span>
+          <span class="text-[11px] font-normal text-slate-400">優先度「🔥最優先」は上部に固定</span>
+        </h2>
+
+        <div class="space-y-2.5">
+          <input type="text" id="task-input" placeholder="例：軽貨物アプリのYouTube概要欄を仕上げる" 
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-base font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            onkeydown="if(event.key==='Enter') addTask()">
+          
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="task-category" class="bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700">
+              <option value="🚚 現場・業務">🚚 現場・業務</option>
+              <option value="🎬 発信・制作">🎬 発信・制作</option>
+              <option value="💼 経営・事務">💼 経営・事務</option>
+              <option value="🏠 家庭・私用">🏠 家庭・私用</option>
+            </select>
+
+            <select id="task-priority" class="bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700">
+              <option value="high">🔥 最優先（今日中）</option>
+              <option value="normal" selected>📌 通常タスク</option>
+              <option value="low">🌱 余裕があれば</option>
+            </select>
+
+            <button onclick="addTask()" class="tap-btn ml-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl shadow-sm flex items-center gap-1">
+              <span>＋</span> 追加
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Task Preset Chips -->
+        <div class="mt-3 pt-2.5 border-t border-slate-100">
+          <div class="text-[11px] font-bold text-slate-400 mb-1.5">ワンタップ定型タスク追加：</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="quickAddTask('業務記録のシート送信＆LINE日報', '🚚 現場・業務', 'high')" class="tap-btn text-xs bg-slate-100 hover:bg-indigo-50 text-slate-700 font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
+              ＋ 業務記録＆日報送信
+            </button>
+            <button onclick="quickAddTask('YouTubeショート1本分の台本・テロップ作成', '🎬 発信・制作', 'normal')" class="tap-btn text-xs bg-slate-100 hover:bg-indigo-50 text-slate-700 font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
+              ＋ ショート台本作成
+            </button>
+            <button onclick="quickAddTask('Notion INBOXの5分整理', '💼 経営・事務', 'normal')" class="tap-btn text-xs bg-slate-100 hover:bg-indigo-50 text-slate-700 font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
+              ＋ Notion 5分整理
+            </button>
+            <button onclick="quickAddTask('おうちストック買い物リスト確認', '🏠 家庭・私用', 'low')" class="tap-btn text-xs bg-slate-100 hover:bg-indigo-50 text-slate-700 font-bold px-2.5 py-1.5 rounded-lg border border-slate-200">
+              ＋ 家庭ストック確認
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Task List -->
+      <div class="space-y-2" id="task-list-container">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Completed Tasks Toggle -->
+      <div id="completed-section" class="hidden pt-2">
+        <div class="flex items-center justify-between mb-2 px-1">
+          <span class="text-xs font-bold text-slate-400">✅ 完了済みタスク</span>
+          <button onclick="clearCompletedTasks()" class="text-xs text-rose-500 font-bold hover:underline">完了済みを一括消去</button>
+        </div>
+        <div id="completed-list-container" class="space-y-1.5 opacity-75"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 閃き・クイックメモ (INBOX) ==================== -->
+    <section id="tab-inbox" class="tab-panel hidden space-y-4 animate-fade">
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-black text-slate-800">💡 秘書INBOX（閃き・音声入力メモ）</h2>
+          <span class="text-[11px] bg-sky-100 text-sky-800 font-bold px-2 py-0.5 rounded-full">後で整理OK</span>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">
+          運転の休憩中や作業中に思いついた動画ネタ・アプリ改善案・買い物メモをここに放り込んでください。
+        </p>
+
+        <textarea id="inbox-input" rows="3" placeholder="例：次のYouTube動画は「秘書アプリをAIで作った話」にする。概要欄にランチャーのリンクも貼る。"
+          class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-base focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5">
+          <div class="flex gap-1.5">
+            <button type="button" onclick="setInboxTag('🎬 動画・発信ネタ')" class="inbox-tag-btn tap-btn text-xs font-bold px-2.5 py-1.5 rounded-lg bg-indigo-100 text-indigo-800 border border-indigo-300" data-tag="🎬 動画・発信ネタ">🎬 動画ネタ</button>
+            <button type="button" onclick="setInboxTag('🛠️ アプリ改善案')" class="inbox-tag-btn tap-btn text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200" data-tag="🛠️ アプリ改善案">🛠️ アプリ案</button>
+            <button type="button" onclick="setInboxTag('📝 備忘・買い物')" class="inbox-tag-btn tap-btn text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200" data-tag="📝 備忘・買い物">📝 備忘録</button>
+          </div>
+          <button onclick="addInbox()" class="tap-btn bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl shadow-sm">
+            📥 メモ保存
+          </button>
+        </div>
+      </div>
+
+      <!-- Inbox List -->
+      <div id="inbox-list-container" class="space-y-2.5">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: デイリー＆ウィークリー ルーティン ==================== -->
+    <section id="tab-routine" class="tab-panel hidden space-y-4 animate-fade">
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-black text-slate-800">🔄 River130 標準オペレーション（SOP）</h2>
+          <button onclick="resetRoutines()" class="tap-btn text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3 py-1.5 rounded-lg">
+            🔄 チェックをリセット
+          </button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">
+          迷わず動ける「毎日の流れ」です。タップするだけで完了チェックと進捗率に反映されます。
+        </p>
+
+        <div id="routine-list-container" class="space-y-2">
+          <!-- Rendered by JS -->
+        </div>
+
+        <!-- Add Custom Routine -->
+        <div class="mt-4 pt-3 border-t border-slate-100 flex gap-2">
+          <input type="text" id="new-routine-input" placeholder="新しいルーティン項目を追加..."
+            class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            onkeydown="if(event.key==='Enter') addRoutine()">
+          <button onclick="addRoutine()" class="tap-btn bg-emerald-600 text-white font-bold text-xs px-4 py-2 rounded-xl">
+            ＋ 追加
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 秘書レポート & 外部連携 (Notion / シート) ==================== -->
+    <section id="tab-report" class="tab-panel hidden space-y-4 animate-fade">
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-black text-slate-800">📋 経営日報・Notion貼り付けレポート</h2>
+          <button onclick="generateReportText()" class="text-xs text-indigo-600 font-bold hover:underline">🔄 最新状態に更新</button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">
+          本日のタスク完了状況・ルーティン進捗・INBOXメモを自動整形しました。Notionの『🏠 HOME』や『00_INBOX』への貼り付け、またはスプレッドシートへの蓄積に使えます。
+        </p>
+
+        <textarea id="report-preview" rows="11" readonly
+          class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-xs font-mono leading-relaxed text-slate-800 focus:outline-none"></textarea>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
+          <button onclick="copyReport()" class="tap-btn bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm">
+            <span>📋</span> Notion用レポートをコピー
+          </button>
+          <button onclick="sendToSpreadsheet()" id="btn-send-sheet" class="tap-btn bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm">
+            <span>📊</span> スプレッドシートへ蓄積
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: 秘書設定 & GASコード ==================== -->
+    <section id="tab-settings" class="tab-panel hidden space-y-4 animate-fade">
+      
+      <!-- Profile & Greeting -->
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80 space-y-3">
+        <h2 class="text-sm font-black text-slate-800">🤵 秘書パーソナライズ設定</h2>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">あなたの呼び名</label>
+          <input type="text" id="setting-user-name" placeholder="例：代表 / River130" onchange="saveSettings()"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">今月の重点テーマ（ブリーフィングに表示）</label>
+          <input type="text" id="setting-focus-theme" placeholder="例：頑張りすぎない運営とストック収益化" onchange="saveSettings()"
+            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+        </div>
+      </div>
+
+      <!-- Quick App Links Config -->
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-black text-slate-800">🚀 クイック起動アプリURL設定</h2>
+          <span class="text-[11px] text-slate-400">空欄は非表示になります</span>
+        </div>
+        <div id="app-links-editor" class="space-y-2.5">
+          <!-- Rendered by JS -->
+        </div>
+        <button onclick="saveAppLinks()" class="tap-btn w-full bg-slate-800 text-white font-bold text-xs py-2.5 rounded-xl">
+          💾 アプリURL設定を保存
+        </button>
+      </div>
+
+      <!-- Google Spreadsheet GAS Integration -->
+      <div class="bg-white rounded-2xl p-4 card-shadow border border-slate-200/80 space-y-3">
+        <h2 class="text-sm font-black text-slate-800">📊 Googleスプレッドシート連携（任意・BYOD設計）</h2>
+        <p class="text-xs text-slate-500 leading-relaxed">
+          専用のGoogleスプレッドシートに「秘書ログ（タスク完了数・INBOXメモ・日報）」をクラウド蓄積できます。URLは初期空欄のため、一般公開してもデータが混ざることはありません。
+        </p>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">GAS ウェブアプリURL</label>
+  <!-- Bottom Navigation Bar (Mobile Thumb-Friendly 5 Tabs) -->
+  <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 pb-[env(safe-area-inset-bottom)]">
+    <div class="max-w-2xl mx-auto grid grid-cols-5 h-16">
+      <button onclick="switchTab('tasks')" id="nav-tasks" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-indigo-600 font-black">
+        <span class="text-xl leading-none">🎯</span>
+        <span class="text-[10px]">タスク</span>
+      </button>
+      <button onclick="switchTab('schedule')" id="nav-schedule" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold">
+        <span class="text-xl leading-none">🗓️</span>
+        <span class="text-[10px]">予定</span>
+      </button>
+      <button onclick="switchTab('inbox')" id="nav-inbox" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold">
+        <span class="text-xl leading-none">💡</span>
+        <span class="text-[10px]">メモ</span>
+      </button>
+      <button onclick="switchTab('routine')" id="nav-routine" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold">
+        <span class="text-xl leading-none">🔄</span>
+        <span class="text-[10px]">ルーティン</span>
+      </button>
+      <button onclick="switchTab('report')" id="nav-report" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 font-bold">
+        <span class="text-xl leading-none">📋</span>
+        <span class="text-[10px]">日報・連携</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // ================= STATE & DEFAULT DATA =================
+    const STORAGE_KEY = 'river130_secretary_v1';
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    const DEFAULT_APPS = [
+      { id: 'launcher', icon: '📱', name: '全アプリ統合ランチャー', url: '' },
+      { id: 'driver', icon: '🚚', name: '軽貨物 業務の記録簿', url: '' },
+      { id: 'delivery', icon: '📦', name: '配達アプリ', url: '' },
+      { id: 'yt_builder', icon: '🎬', name: 'YouTube台本ビルダー', url: '' },
+      { id: 'pantry', icon: '🏠', name: 'おうちストック管理', url: '' },
+      { id: 'budget', icon: '💰', name: '家計簿アプリ', url: '' }
+    ];
+
+    const DEFAULT_ROUTINES = [
+      { id: 'r1', time: '朝', text: '業務前の点呼・日常点検（業務記録アプリ）', done: false },
+      { id: 'r2', time: '朝', text: '今日の予定と最優先タスクを3つ以内に絞る', done: false },
+      { id: 'r3', time: '日中', text: '閃いたネタ・買出しはINBOXメモへ即放り込む', done: false },
+      { id: 'r4', time: '夕方', text: 'LINE日報送信 ＆ スプレッドシート蓄積（10秒）', done: false },
+      { id: 'r5', time: '週末', text: 'Notion INBOX整理 ＆ 週次振り返り（5分）', done: false }
+    ];
+
+    let state = {
+      settings: {
+        userName: '代表',
+        focusTheme: '頑張りすぎない運営とストック資産の積み上げ',
+        gasUrl: ''
+      },
+      apps: JSON.parse(JSON.stringify(DEFAULT_APPS)),
+      schedules: [],
+      tasks: [
+        { id: 't1', text: '専属秘書アプリのURLをランチャーに登録する', category: '💼 経営・事務', priority: 'high', done: false, createdAt: new Date().toISOString() }
+      ],
+      inbox: [],
+      routines: JSON.parse(JSON.stringify(DEFAULT_ROUTINES)),
+      selectedInboxTag: '🎬 動画・発信ネタ'
+    };
+
+    // ================= INIT =================
+    function init() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          state = {
+            ...state,
+            ...parsed,
+            settings: { ...state.settings, ...(parsed.settings || {}) },
+            apps: parsed.apps && parsed.apps.length ? parsed.apps : state.apps,
+            schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
+            routines: parsed.routines && parsed.routines.length ? parsed.routines : state.routines
+          };
+        } catch (e) {
+          console.error('State load error', e);
+        }
+      }
+      setScheduleToday();
+      updateClockAndBriefing();
+      setInterval(updateClockAndBriefing, 30000);
+      renderAll();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      updateKPIs();
+    }
+
+    function showToast(msg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2200);
+    }
+
+    // ================= BRIEFING & CLOCK =================
+    function updateClockAndBriefing() {
+      const now = new Date();
+      const hours = now.getHours();
+      const mins = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('live-clock').textContent = `${String(hours).padStart(2, '0')}:${mins}`;
+
+      const days = ['日', '月', '火', '水', '木', '金', '土'];
+      document.getElementById('today-date-badge').textContent = `${now.getMonth() + 1}/${now.getDate()}(${days[now.getDay()]})`;
+
+      const name = state.settings.userName || '代表';
+      let greet = `お疲れ様です、${name}。`;
+      if (hours >= 4 && hours < 11) greet = `おはようございます、${name}。`;
+      else if (hours >= 11 && hours < 18) greet = `こんにちは、${name}。`;
+      else greet = `今日もお疲れ様でした、${name}。`;
+
+      document.getElementById('greeting-title').textContent = greet;
+
+      const todayStr = getTodayStr();
+      const todaySchedules = state.schedules
+        .filter(s => s.date === todayStr && !s.done)
+        .sort((a, b) => (a.start || '99:99').localeCompare(b.start || '99:99'));
+      const openHighTasks = state.tasks.filter(t => !t.done && t.priority === 'high');
+      const adviceEl = document.getElementById('secretary-advice');
+
+      if (todaySchedules.length > 0) {
+        const nextS = todaySchedules[0];
+        const timePrefix = nextS.start ? `${nextS.start}〜 ` : '';
+        adviceEl.textContent = `本日の予定は${todaySchedules.length}件です。次は「${timePrefix}${nextS.title}」が控えています。`;
+      } else if (openHighTasks.length > 0) {
+        adviceEl.textContent = `最優先タスクは「${openHighTasks[0].text}」です。まずはここから片付けましょう。`;
+      } else {
+        adviceEl.textContent = `重点テーマ：「${state.settings.focusTheme}」— 自分のペースで進めましょう。`;
+      }
+    }
+
+    function updateKPIs() {
+      const todayStr = getTodayStr();
+      const todaySchedCount = state.schedules.filter(s => s.date === todayStr && !s.done).length;
+      document.getElementById('kpi-schedule').textContent = `${todaySchedCount}件`;
+
+      const activeTasks = state.tasks.filter(t => !t.done).length;
+      document.getElementById('kpi-tasks').textContent = `${activeTasks}件`;
+
+      const totalR = state.routines.length;
+      const doneR = state.routines.filter(r => r.done).length;
+      const pct = totalR > 0 ? Math.round((doneR / totalR) * 100) : 0;
+      document.getElementById('kpi-routine').textContent = `${pct}%`;
+
+      document.getElementById('kpi-inbox').textContent = `${state.inbox.length}件`;
+    }
+
+    // ================= NAVIGATION =================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('text-indigo-600', 'font-black');
+        btn.classList.add('text-slate-500', 'font-bold');
+      });
+      const activeNav = document.getElementById(`nav-${tabName}`);
+      if (activeNav) {
+        activeNav.classList.remove('text-slate-500', 'font-bold');
+        activeNav.classList.add('text-indigo-600', 'font-black');
+      }
+
+      if (tabName === 'schedule') renderSchedules();
+      if (tabName === 'report') generateReportText();
+      if (tabName === 'settings') renderSettings();
+    }
+
+    // ================= SCHEDULE MANAGEMENT =================
+    function setScheduleToday() {
+      const el = document.getElementById('sched-date');
+      if (el) el.value = getTodayStr();
+    }
+
+    function addSchedule() {
+      const title = document.getElementById('sched-title').value.trim();
+      const date = document.getElementById('sched-date').value || getTodayStr();
+      const start = document.getElementById('sched-start').value;
+      const end = document.getElementById('sched-end').value;
+      const category = document.getElementById('sched-category').value;
+      const memo = document.getElementById('sched-memo').value.trim();
+
+      if (!title) {
+        showToast('予定タイトルを入力してください', '⚠️');
+        return;
+      }
+
+      state.schedules.push({
+        id: 's_' + Date.now(),
+        title,
+        date,
+        start,
+        end,
+        category,
+        memo,
+        done: false
+      });
+
+      document.getElementById('sched-title').value = '';
+      document.getElementById('sched-start').value = '';
+      document.getElementById('sched-end').value = '';
+      document.getElementById('sched-memo').value = '';
+
+      saveState();
+      renderSchedules();
+      updateClockAndBriefing();
+      showToast('スケジュールを登録しました', '🗓️');
+    }
+
+    function quickAddSchedule(title, category, date, start, end, memo) {
+      state.schedules.push({
+        id: 's_' + Date.now(),
+        title,
+        date,
+        start,
+        end,
+        category,
+        memo,
+        done: false
+      });
+      saveState();
+      renderSchedules();
+      updateClockAndBriefing();
+      showToast(`「${title}」を予定に追加しました`, '🗓️');
+    }
+
+    function toggleScheduleDone(id) {
+      const item = state.schedules.find(s => s.id === id);
+      if (item) {
+        item.done = !item.done;
+        saveState();
+        renderSchedules();
+        updateClockAndBriefing();
+        if (item.done) showToast('予定を完了にしました', '✅');
+      }
+    }
+
+    function deleteSchedule(id) {
+      state.schedules = state.schedules.filter(s => s.id !== id);
+      saveState();
+      renderSchedules();
+      updateClockAndBriefing();
+      showToast('予定を削除しました', '🗑️');
+    }
+
+    function openGoogleCalendarLink(id) {
+      const item = state.schedules.find(s => s.id === id);
+      if (!item) return;
+      const cleanDate = item.date.replace(/-/g, '');
+      let datesParam = `${cleanDate}/${cleanDate}`;
+      if (item.start) {
+        const sTime = item.start.replace(':', '') + '00';
+        const eTime = item.end ? item.end.replace(':', '') + '00' : sTime;
+        datesParam = `${cleanDate}T${sTime}/${cleanDate}T${eTime}`;
+      }
+      const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(item.title)}&dates=${datesParam}&details=${encodeURIComponent((item.category || '') + '\n' + (item.memo || ''))}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function formatDateLabel(dateStr) {
+      const today = getTodayStr();
+      const dObj = new Date(dateStr + 'T00:00:00');
+      const days = ['日', '月', '火', '水', '木', '金', '土'];
+      const base = `${dObj.getMonth() + 1}/${dObj.getDate()}(${days[dObj.getDay()]})`;
+      if (dateStr === today) return `📍 本日 ${base}`;
+      if (dateStr < today) return `⚠️ 過去 ${base}`;
+      return `📅 ${base}`;
+    }
+
+    function renderSchedules() {
+      const container = document.getElementById('schedule-list-container');
+      if (!container) return;
+
+      if (state.schedules.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white/70 border border-dashed border-slate-300 rounded-2xl p-6 text-center text-slate-400 text-sm">
+            登録されたスケジュールはありません。<br><span class="text-xs">上のフォームまたはワンタップボタンから予定を追加できます。</span>
+          </div>`;
+        return;
+      }
+
+      const sorted = [...state.schedules].sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return (a.start || '99:99').localeCompare(b.start || '99:99');
+      });
+
+      const today = getTodayStr();
+      container.innerHTML = sorted.map(s => {
+        const isToday = s.date === today;
+        const borderStyle = s.done
+          ? 'border-l-4 border-l-slate-300 opacity-65'
+          : isToday
+          ? 'border-l-4 border-l-cyan-500'
+          : 'border-l-4 border-l-indigo-400';
+        const timeBadge = s.start
+          ? `<span class="bg-cyan-50 text-cyan-800 border border-cyan-200 text-xs font-mono font-bold px-2 py-0.5 rounded">${s.start}${s.end ? '〜' + s.end : ''}</span>`
+          : `<span class="bg-slate-100 text-slate-600 text-[11px] font-bold px-2 py-0.5 rounded">終日・時間未定</span>`;
+
+        return `
+          <div class="bg-white rounded-2xl p-3.5 card-shadow border border-slate-200/80 ${borderStyle} space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-black ${isToday ? 'text-cyan-700' : 'text-slate-600'}">${formatDateLabel(s.date)}</span>
+                ${timeBadge}
+                <span class="text-[11px] font-bold text-slate-500">${s.category}</span>
+              </div>
+              <button onclick="openGoogleCalendarLink('${s.id}')" class="tap-btn text-[11px] bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold px-2.5 py-1 rounded-lg">
+                📅 Gカレンダーへ
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button onclick="toggleScheduleDone('${s.id}')" class="tap-btn w-7 h-7 rounded-full border-2 ${s.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-cyan-500 text-transparent'} flex items-center justify-center text-xs font-bold shrink-0">
+                ✓
+              </button>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-bold ${s.done ? 'line-through text-slate-400' : 'text-slate-800'} break-words">${escapeHtml(s.title)}</p>
+                ${s.memo ? `<p class="text-xs text-slate-500 mt-0.5 break-words">📝 ${escapeHtml(s.memo)}</p>` : ''}
+              </div>
+              <button onclick="deleteSchedule('${s.id}')" class="tap-btn text-slate-400 hover:text-rose-500 text-xs font-bold px-1.5 shrink-0">🗑️ 削除</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ================= TASKS =================
+    function addTask() {
+      const input = document.getElementById('task-input');
+      const text = input.value.trim();
+      if (!text) {
+        showToast('タスク内容を入力してください', '⚠️');
+        return;
+      }
+      const category = document.getElementById('task-category').value;
+      const priority = document.getElementById('task-priority').value;
+
+      state.tasks.unshift({
+        id: 't_' + Date.now(),
+        text,
+        category,
+        priority,
+        done: false,
+        createdAt: new Date().toISOString()
+      });
+      input.value = '';
+      saveState();
+      renderTasks();
+      updateClockAndBriefing();
+      showToast('タスクを追加しました');
+    }
+
+    function quickAddTask(text, category, priority) {
+      state.tasks.unshift({
+        id: 't_' + Date.now(),
+        text,
+        category,
+        priority,
+        done: false,
+        createdAt: new Date().toISOString()
+      });
+      saveState();
+      renderTasks();
+      updateClockAndBriefing();
+      showToast(`「${text}」を追加しました`);
+    }
+
+    function toggleTask(id) {
+      const task = state.tasks.find(t => t.id === id);
+      if (task) {
+        task.done = !task.done;
+        saveState();
+        renderTasks();
+        updateClockAndBriefing();
+        if (task.done) showToast('タスク完了！ナイスペースです', '🎉');
+      }
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveState();
+      renderTasks();
+      updateClockAndBriefing();
+      showToast('削除しました', '🗑️');
+    }
+
+    function clearCompletedTasks() {
+      state.tasks = state.tasks.filter(t => !t.done);
+      saveState();
+      renderTasks();
+      showToast('完了済みタスクを整理しました', '🧹');
+    }
+
+    function renderTasks() {
+      const activeContainer = document.getElementById('task-list-container');
+      const compContainer = document.getElementById('completed-list-container');
+      const compSection = document.getElementById('completed-section');
+
+      const priorityWeight = { high: 1, normal: 2, low: 3 };
+      const activeTasks = state.tasks
+        .filter(t => !t.done)
+        .sort((a, b) => priorityWeight[a.priority] - priorityWeight[b.priority]);
+      const completedTasks = state.tasks.filter(t => t.done);
+
+      if (activeTasks.length === 0) {
+        activeContainer.innerHTML = `
+          <div class="bg-white/70 border border-dashed border-slate-300 rounded-2xl p-6 text-center text-slate-400 text-sm">
+            🎉 未完了のタスクはありません！<br><span class="text-xs">ゆっくり休むか、INBOXメモを確認しましょう。</span>
+          </div>`;
+      } else {
+        activeContainer.innerHTML = activeTasks.map(t => {
+          const badge = t.priority === 'high'
+            ? '<span class="bg-rose-100 text-rose-700 text-[10px] font-black px-2 py-0.5 rounded-full">🔥 最優先</span>'
+            : t.priority === 'low'
+            ? '<span class="bg-slate-100 text-slate-500 text-[10px] font-bold px-2 py-0.5 rounded-full">🌱 余裕時</span>'
+            : '';
+          const borderClass = t.priority === 'high' ? 'border-l-4 border-l-rose-500' : 'border-l-4 border-l-indigo-500';
+          return `
+            <div class="bg-white rounded-2xl p-3.5 card-shadow border border-slate-200/80 ${borderClass} flex items-center gap-3">
+              <button onclick="toggleTask('${t.id}')" class="tap-btn w-7 h-7 rounded-full border-2 border-indigo-400 flex items-center justify-center shrink-0 hover:bg-indigo-50"></button>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                  <span class="text-[11px] font-bold text-slate-500">${t.category}</span>
+                  ${badge}
+                </div>
+                <p class="text-sm font-bold text-slate-800 break-words">${escapeHtml(t.text)}</p>
+              </div>
+              <button onclick="deleteTask('${t.id}')" class="tap-btn text-slate-400 hover:text-rose-500 p-1.5 text-xs font-bold shrink-0">🗑️ 削除</button>
+            </div>`;
+        }).join('');
+      }
+
+      if (completedTasks.length > 0) {
+        compSection.classList.remove('hidden');
+        compContainer.innerHTML = completedTasks.map(t => `
+          <div class="bg-white/80 rounded-xl p-3 border border-slate-200 flex items-center gap-3">
+            <button onclick="toggleTask('${t.id}')" class="tap-btn w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold shrink-0">✓</button>
+            <p class="text-xs font-medium text-slate-500 line-through flex-1 truncate">${escapeHtml(t.text)}</p>
+            <button onclick="deleteTask('${t.id}')" class="text-slate-400 hover:text-rose-500 text-xs px-1">🗑️ 削除</button>
+          </div>
+        `).join('');
+      } else {
+        compSection.classList.add('hidden');
+      }
+    }
+
+    // ================= INBOX MEMOS =================
+    function setInboxTag(tag) {
+      state.selectedInboxTag = tag;
+      document.querySelectorAll('.inbox-tag-btn').forEach(btn => {
+        if (btn.dataset.tag === tag) {
+          btn.className = 'inbox-tag-btn tap-btn text-xs font-bold px-2.5 py-1.5 rounded-lg bg-indigo-100 text-indigo-800 border border-indigo-300';
+        } else {
+          btn.className = 'inbox-tag-btn tap-btn text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200';
+        }
+      });
+    }
+
+    function addInbox() {
+      const input = document.getElementById('inbox-input');
+      const text = input.value.trim();
+      if (!text) {
+        showToast('メモ内容を入力してください', '⚠️');
+        return;
+      }
+      const now = new Date();
+      const timeStr = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      state.inbox.unshift({
+        id: 'm_' + Date.now(),
+        tag: state.selectedInboxTag,
+        text,
+        timeStr
+      });
+      input.value = '';
+      saveState();
+      renderInbox();
+      showToast('INBOXに保存しました', '📥');
+    }
+
+    function promoteInboxToTask(id) {
+      const item = state.inbox.find(m => m.id === id);
+      if (!item) return;
+      state.tasks.unshift({
+        id: 't_' + Date.now(),
+        text: item.text,
+        category: item.tag.includes('動画') ? '🎬 発信・制作' : '💼 経営・事務',
+        priority: 'normal',
+        done: false,
+        createdAt: new Date().toISOString()
+      });
+      state.inbox = state.inbox.filter(m => m.id !== id);
+      saveState();
+      renderInbox();
+      renderTasks();
+      showToast('今日タスクへ昇格しました！', '🎯');
+    }
+
+    function deleteInbox(id) {
+      state.inbox = state.inbox.filter(m => m.id !== id);
+      saveState();
+      renderInbox();
+      showToast('メモを削除しました', '🗑️');
+    }
+
+    function renderInbox() {
+      const container = document.getElementById('inbox-list-container');
+      if (state.inbox.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white/70 border border-dashed border-slate-300 rounded-2xl p-6 text-center text-slate-400 text-sm">
+            未整理のメモはありません。<br><span class="text-xs">思いついたことは何でもここに放り込んでOKです。</span>
+          </div>`;
+        return;
+      }
+      container.innerHTML = state.inbox.map(m => `
+        <div class="bg-white rounded-2xl p-3.5 card-shadow border border-slate-200/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold bg-sky-50 text-sky-700 px-2 py-0.5 rounded-md border border-sky-200">${m.tag}</span>
+            <span class="text-[11px] text-slate-400 font-mono">${m.timeStr}</span>
+          </div>
+          <p class="text-sm text-slate-800 whitespace-pre-wrap leading-relaxed">${escapeHtml(m.text)}</p>
+          <div class="flex justify-end gap-2 pt-1 border-t border-slate-100">
+            <button onclick="promoteInboxToTask('${m.id}')" class="tap-btn text-xs bg-indigo-50 text-indigo-700 font-bold px-3 py-1.5 rounded-lg hover:bg-indigo-100">
+              🎯 タスク化
+            </button>
+            <button onclick="deleteInbox('${m.id}')" class="tap-btn text-xs text-rose-500 font-bold px-2.5 py-1.5 rounded-lg hover:bg-rose-50">
+              🗑️ 削除
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ================= ROUTINES =================
+    function toggleRoutine(id) {
+      const r = state.routines.find(item => item.id === id);
+      if (r) {
+        r.done = !r.done;
+        saveState();
+        renderRoutines();
+      }
+    }
+
+    function addRoutine() {
+      const input = document.getElementById('new-routine-input');
+      const text = input.value.trim();
+      if (!text) return;
+      state.routines.push({
+        id: 'r_' + Date.now(),
+        time: '随時',
+        text,
+        done: false
+      });
+      input.value = '';
+      saveState();
+      renderRoutines();
+      showToast('ルーティンを追加しました');
+    }
+
+    function deleteRoutine(id) {
+      state.routines = state.routines.filter(r => r.id !== id);
+      saveState();
+      renderRoutines();
+      showToast('削除しました', '🗑️');
+    }
+
+    function resetRoutines() {
+      state.routines.forEach(r => r.done = false);
+      saveState();
+      renderRoutines();
+      showToast('ルーティンをリセットしました', '🔄');
+    }
+
+    function renderRoutines() {
+      const container = document.getElementById('routine-list-container');
+      container.innerHTML = state.routines.map(r => `
+        <div class="flex items-center gap-3 p-3 rounded-xl border ${r.done ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200'}">
+          <button onclick="toggleRoutine('${r.id}')" class="tap-btn w-7 h-7 rounded-lg flex items-center justify-center font-bold text-sm shrink-0 ${r.done ? 'bg-emerald-500 text-white' : 'bg-white border-2 border-slate-300 text-transparent'}">
+            ✓
+          </button>
+          <div onclick="toggleRoutine('${r.id}')" class="flex-1 min-w-0 cursor-pointer">
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500 mr-1">${r.time}</span>
+            <span class="text-sm font-bold ${r.done ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(r.text)}</span>
+          </div>
+          <button onclick="deleteRoutine('${r.id}')" class="text-slate-400 hover:text-rose-500 text-xs px-1.5">🗑️ 削除</button>
+        </div>
+      `).join('');
+    }
+
+    // ================= QUICK APPS & SETTINGS =================
+    function renderQuickApps() {
+      const bar = document.getElementById('quick-apps-bar');
+      const configured = state.apps.filter(a => a.url && a.url.trim() !== '');
+      if (configured.length === 0) {
+        bar.innerHTML = `
+          <button onclick="switchTab('settings')" class="tap-btn w-full text-left bg-indigo-50/70 hover:bg-indigo-100/70 border border-indigo-200 text-indigo-800 rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between">
+            <span>🔗 よく使う自作アプリのURLを登録すると、ここから1タップ起動できます</span>
+            <span>設定へ →</span>
+          </button>`;
+        return;
+      }
+      bar.innerHTML = configured.map(app => `
+        <a href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer"
+          class="tap-btn shrink-0 bg-slate-100 hover:bg-indigo-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center gap-1.5 text-xs font-bold text-slate-800">
+          <span class="text-base">${app.icon}</span>
+          <span>${escapeHtml(app.name)}</span>
+        </a>
+      `).join('');
+    }
+
+    function renderSettings() {
+      document.getElementById('setting-user-name').value = state.settings.userName || '';
+      document.getElementById('setting-focus-theme').value = state.settings.focusTheme || '';
+      document.getElementById('setting-gas-url').value = state.settings.gasUrl || '';
+
+      const editor = document.getElementById('app-links-editor');
+      editor.innerHTML = state.apps.map((app, idx) => `
+        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+          <div class="text-xs font-bold text-slate-700">${app.icon} ${escapeHtml(app.name)}</div>
+          <input type="url" id="app-url-${idx}" value="${escapeHtml(app.url || '')}" placeholder="https://ユーザー名.github.io/..."
+            class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-mono">
+        </div>
+      `).join('');
+    }
+
+    function saveSettings() {
+      state.settings.userName = document.getElementById('setting-user-name').value.trim() || '代表';
+      state.settings.focusTheme = document.getElementById('setting-focus-theme').value.trim();
+      state.settings.gasUrl = document.getElementById('setting-gas-url').value.trim();
+      saveState();
+      updateClockAndBriefing();
+      showToast('秘書設定を保存しました');
+    }
+
+    function saveAppLinks() {
+      state.apps.forEach((app, idx) => {
+        const el = document.getElementById(`app-url-${idx}`);
+        if (el) app.url = el.value.trim();
+      });
+      saveState();
+      renderQuickApps();
+      showToast('アプリURLを更新しました');
+    }
+
+    // ================= REPORT & GAS SYNC =================
+    function generateReportText() {
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
+      const todayKey = getTodayStr();
+      const todaySchedules = state.schedules
+        .filter(s => s.date === todayKey)
+        .sort((a, b) => (a.start || '99:99').localeCompare(b.start || '99:99'));
+      const doneTasks = state.tasks.filter(t => t.done);
+      const openTasks = state.tasks.filter(t => !t.done);
+      const doneRoutines = state.routines.filter(r => r.done);
+
+      let lines = [];
+      lines.push(`# 📋 River130 経営秘書レポート（${dateStr}）`);
+      lines.push(`重点テーマ：${state.settings.focusTheme}`);
+      lines.push('');
+      lines.push(`## 🗓️ 本日のスケジュール（${todaySchedules.length}件）`);
+      if (todaySchedules.length === 0) lines.push('- （予定なし）');
+      else todaySchedules.forEach(s => {
+        const tRange = s.start ? `${s.start}${s.end ? '〜' + s.end : ''} ` : '';
+        lines.push(`- [${s.done ? 'x' : ' '}] ${tRange}[${s.category}] ${s.title}${s.memo ? '（' + s.memo + '）' : ''}`);
+      });
+
+      lines.push('');
+      lines.push(`## ✅ 本日完了したタスク（${doneTasks.length}件）`);
+      if (doneTasks.length === 0) lines.push('- （なし）');
+      else doneTasks.forEach(t => lines.push(`- [x] [${t.category}] ${t.text}`));
+
+      lines.push('');
+      lines.push(`## 🎯 残タスク・次回持ち越し（${openTasks.length}件）`);
+      if (openTasks.length === 0) lines.push('- （すべて完了！）');
+      else openTasks.forEach(t => lines.push(`- [ ] [${t.category}] ${t.text}`));
+
+      lines.push('');
+      lines.push(`## 🔄 ルーティン達成状況（${doneRoutines.length}/${state.routines.length}）`);
+      state.routines.forEach(r => lines.push(`- [${r.done ? 'x' : ' '}] ${r.text}`));
+
+      lines.push('');
+      lines.push(`## 💡 INBOXメモ（${state.inbox.length}件）`);
+      if (state.inbox.length === 0) lines.push('- （なし）');
+      else state.inbox.forEach(m => lines.push(`- ${m.tag}：${m.text} (${m.timeStr})`));
+
+      const text = lines.join('\n');
+      document.getElementById('report-preview').value = text;
+      return text;
+    }
+
+    function copyReport() {
+      const text = generateReportText();
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Notion用レポートをコピーしました！', '📋');
+      });
+    }
+
+    async function sendToSpreadsheet() {
+      const gasUrl = state.settings.gasUrl;
+      if (!gasUrl) {
+        showToast('先に「⚙️ 秘書設定」でGAS URLを登録してください', '⚠️');
+        switchTab('settings');
+        return;
+      }
+
+      const btn = document.getElementById('btn-send-sheet');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span> 送信中...';
+
+      const todayKey = getTodayStr();
+      const todaySchedules = state.schedules
+        .filter(s => s.date === todayKey)
+        .map(s => `${s.start || '終日'} ${s.title}`)
+        .join(' / ');
+      const doneTasks = state.tasks.filter(t => t.done).map(t => t.text).join(' / ');
+      const openTasks = state.tasks.filter(t => !t.done).map(t => t.text).join(' / ');
+      const inboxMemos = state.inbox.map(m => `[${m.tag}] ${m.text}`).join(' / ');
+      const doneR = state.routines.filter(r => r.done).length;
+
+      const payload = {
+        date: todayKey,
+        focusTheme: state.settings.focusTheme,
+        todaySchedules,
+        doneCount: state.tasks.filter(t => t.done).length,
+        openCount: state.tasks.filter(t => !t.done).length,
+        routineRate: `${doneR}/${state.routines.length}`,
+        doneTasks,
+        openTasks,
+        inboxMemos
+      };
+
+      try {
+        await fetch(gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        showToast('スプレッドシートへ蓄積しました！', '📊');
+      } catch (err) {
+        console.error(err);
+        showToast('送信エラーが発生しました', '❌');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>📊</span> スプレッドシートへ蓄積';
+      }
+    }
+
+    function copyGasCode() {
+      const code = `function doPost(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("秘書ログ") || ss.insertSheet("秘書ログ");
+    var data = JSON.parse(e.postData.contents);
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["記録日", "重点テーマ", "本日スケジュール", "完了タスク数", "残タスク数", "ルーティン達成", "完了タスク詳細", "残タスク詳細", "INBOXメモ"]);
+    }
+    sheet.appendRow([
+      data.date, data.focusTheme, data.todaySchedules, data.doneCount, data.openCount,
+      data.routineRate, data.doneTasks, data.openTasks, data.inboxMemos
+    ]);
+    return ContentService.createTextOutput(JSON.stringify({status: "success"})).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({status: "error", message: err.toString()})).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+      navigator.clipboard.writeText(code).then(() => {
+        showToast('秘書ログ用GASコードをコピーしました！', '📋');
+      });
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderAll() {
+      renderQuickApps();
+      renderSchedules();
+      renderTasks();
+      renderInbox();
+      renderRoutines();
+      updateKPIs();
+    }
+
+    init();
+  </script>
+</body>
+</html>
